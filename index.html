@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>论文检索助手 - ArXIV 学术搜索</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        /* 头部 */
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header .icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            font-weight: 700;
+            background: linear-gradient(90deg, #667eea, #764ba2, #f093fb);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #888;
+            font-size: 14px;
+        }
+
+        /* 搜索区域 */
+        .search-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 32px;
+            backdrop-filter: blur(10px);
+            margin-bottom: 24px;
+        }
+
+        .search-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .search-input {
+            flex: 1;
+            padding: 14px 20px;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .search-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        .search-input::placeholder {
+            color: #666;
+        }
+
+        .search-btn {
+            padding: 14px 32px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 12px;
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .search-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .search-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 提示 */
+        .hint {
+            margin-top: 12px;
+            font-size: 13px;
+            color: #666;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .hint .tag {
+            display: inline-block;
+            padding: 2px 10px;
+            background: rgba(102, 126, 234, 0.2);
+            border-radius: 20px;
+            color: #8b9ef0;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .hint .tag:hover {
+            background: rgba(102, 126, 234, 0.4);
+        }
+
+        /* 加载状态 */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            color: #888;
+            font-size: 14px;
+        }
+
+        /* 结果区域 */
+        .results {
+            display: none;
+        }
+
+        .results.active {
+            display: block;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .results-count {
+            font-size: 14px;
+            color: #888;
+        }
+
+        .results-count span {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        /* 论文卡片 */
+        .paper-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .paper-card:hover {
+            border-color: rgba(102, 126, 234, 0.3);
+            background: rgba(255, 255, 255, 0.08);
+            transform: translateX(4px);
+        }
+
+        .paper-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #e0e0e0;
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+
+        .paper-title a {
+            color: #667eea;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .paper-title a:hover {
+            color: #8b9ef0;
+            text-decoration: underline;
+        }
+
+        .paper-meta {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: #777;
+        }
+
+        .paper-meta .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .paper-authors {
+            color: #999;
+            font-size: 13px;
+            margin-bottom: 10px;
+            line-height: 1.6;
+        }
+
+        .paper-abstract {
+            color: #888;
+            font-size: 13px;
+            line-height: 1.7;
+            display: -webkit-box;
+            -webkit-line-clamp: 4;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .paper-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 12px;
+            padding: 8px 16px;
+            background: rgba(102, 126, 234, 0.15);
+            border-radius: 8px;
+            color: #667eea;
+            font-size: 13px;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .paper-link:hover {
+            background: rgba(102, 126, 234, 0.3);
+        }
+
+        /* 错误提示 */
+        .error-box {
+            display: none;
+            padding: 16px 20px;
+            background: rgba(255, 77, 79, 0.15);
+            border: 1px solid rgba(255, 77, 79, 0.3);
+            border-radius: 12px;
+            color: #ff4d4f;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        .error-box.active {
+            display: block;
+        }
+
+        /* 关键词区域 */
+        .keywords-section {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .keywords-section h3 {
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 12px;
+            font-weight: 500;
+        }
+
+        .keywords-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .keyword-badge {
+            padding: 4px 14px;
+            background: rgba(102, 126, 234, 0.15);
+            border-radius: 20px;
+            color: #8b9ef0;
+            font-size: 13px;
+        }
+
+        /* 响应式 */
+        @media (max-width: 640px) {
+            .search-row {
+                flex-direction: column;
+            }
+
+            .container {
+                padding: 20px 12px;
+            }
+
+            .search-box {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .paper-card {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <div class="header">
+            <div class="icon">🔬</div>
+            <h1>ArXIV 学术论文检索助手</h1>
+            <p>基于 Dify AI 工作流 · 输入关键词即可搜索 ArXIV 最新论文</p>
+        </div>
+
+        <!-- 搜索区域 -->
+        <div class="search-box">
+            <div class="search-row">
+                <input
+                    type="text"
+                    class="search-input"
+                    id="searchInput"
+                    placeholder="输入研究主题，例如：深度学习、计算机视觉、大语言模型..."
+                    autocomplete="off"
+                />
+                <button class="search-btn" id="searchBtn" onclick="handleSearch()">
+                    🔍 搜索论文
+                </button>
+            </div>
+            <div class="hint">
+                试试搜索：
+                <span class="tag" onclick="quickSearch('深度学习')">深度学习</span>
+                <span class="tag" onclick="quickSearch('计算机视觉')">计算机视觉</span>
+                <span class="tag" onclick="quickSearch('大语言模型')">大语言模型</span>
+                <span class="tag" onclick="quickSearch('强化学习')">强化学习</span>
+            </div>
+        </div>
+
+        <!-- 错误提示 -->
+        <div class="error-box" id="errorBox"></div>
+
+        <!-- 加载状态 -->
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <div class="loading-text">正在调用 AI 工作流，生成关键词并搜索 ArXIV 论文...</div>
+        </div>
+
+        <!-- 结果区域 -->
+        <div class="results" id="results">
+            <!-- 关键词展示 -->
+            <div class="keywords-section" id="keywordsSection" style="display:none;">
+                <h3>📝 AI 生成的关键词</h3>
+                <div class="keywords-list" id="keywordsList"></div>
+            </div>
+
+            <!-- 结果统计 -->
+            <div class="results-header">
+                <div class="results-count">
+                    共找到 <span id="resultCount">0</span> 篇论文
+                </div>
+            </div>
+
+            <!-- 论文列表 -->
+            <div id="paperList"></div>
+        </div>
+    </div>
+
+    <script>
+        // ============ Dify API 配置 ============
+        const API_BASE_URL = 'https://api.dify.ai/v1';
+        const API_KEY = 'app-ZZ7YPGwwT87qxtMZLZwPC8hU';
+
+        // ============ DOM 元素 ============
+        const searchInput = document.getElementById('searchInput');
+        const searchBtn = document.getElementById('searchBtn');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+        const errorBox = document.getElementById('errorBox');
+        const paperList = document.getElementById('paperList');
+        const resultCount = document.getElementById('resultCount');
+        const keywordsSection = document.getElementById('keywordsSection');
+        const keywordsList = document.getElementById('keywordsList');
+
+        // ============ 快速搜索 ============
+        function quickSearch(keyword) {
+            searchInput.value = keyword;
+            handleSearch();
+        }
+
+        // ============ 回车搜索 ============
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                handleSearch();
+            }
+        });
+
+        // ============ 调用 Dify Workflow API ============
+        async function callDifyWorkflow(keyword) {
+            const response = await fetch(`${API_BASE_URL}/workflows/run`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${API_KEY}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    inputs: {
+                        keyword: keyword
+                    },
+                    response_mode: 'blocking',
+                    user: 'web-user-' + Date.now()
+                })
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.message || `API 请求失败 (HTTP ${response.status})`);
+            }
+
+            return response.json();
+        }
+
+        // ============ 处理搜索 ============
+        async function handleSearch() {
+            const keyword = searchInput.value.trim();
+            if (!keyword) {
+                showError('请输入搜索关键词');
+                searchInput.focus();
+                return;
+            }
+
+            // 重置状态
+            hideError();
+            hideResults();
+            showLoading();
+            searchBtn.disabled = true;
+
+            try {
+                const data = await callDifyWorkflow(keyword);
+                console.log('Dify 返回数据:', data);
+                renderResults(data);
+            } catch (error) {
+                console.error('搜索出错:', error);
+                showError(`搜索失败：${error.message}`);
+            } finally {
+                hideLoading();
+                searchBtn.disabled = false;
+            }
+        }
+
+        // ============ 渲染结果 ============
+        function renderResults(data) {
+            if (!data || !data.data) {
+                showError('未获取到有效数据');
+                return;
+            }
+
+            const outputs = data.data.outputs || {};
+            console.log('输出数据:', outputs);
+            console.log('输出 keys:', Object.keys(outputs));
+
+            let papers = [];
+            let keywords = [];
+
+            // 调试：显示所有输出内容
+            for (const key of Object.keys(outputs)) {
+                console.log(`输出 ${key}:`, typeof outputs[key], Array.isArray(outputs[key]) ? `数组长度${outputs[key].length}` : outputs[key]);
+            }
+
+            // 解析论文数据
+            // 1. 优先从 outputs.paper_array 获取（结构化数组）
+            if (outputs.paper_array && Array.isArray(outputs.paper_array)) {
+                papers = outputs.paper_array;
+            }
+            // 2. 从 outputs.out 获取（字符串数组，每个元素含多篇论文）
+            else if (outputs.out && Array.isArray(outputs.out)) {
+                papers = [];
+                for (const chunk of outputs.out) {
+                    if (typeof chunk === 'string') {
+                        papers = papers.concat(parseArxivText(chunk));
+                    }
+                }
+            }
+            // 3. 从 outputs.text 获取
+            else if (outputs.text) {
+                papers = parseArxivText(outputs.text);
+            }
+            // 4. 从 outputs.arxiv_results 获取
+            else if (outputs.arxiv_results && Array.isArray(outputs.arxiv_results)) {
+                papers = outputs.arxiv_results.map((text, index) => ({
+                    title: `论文 ${index + 1}`,
+                    abstract: text,
+                    authors: '',
+                    link: ''
+                }));
+            }
+            // 5. 兜底：遍历所有 output 找数组
+            else {
+                for (const key of Object.keys(outputs)) {
+                    if (Array.isArray(outputs[key]) && outputs[key].length > 0) {
+                        const arr = outputs[key];
+                        if (typeof arr[0] === 'string') {
+                            papers = [];
+                            for (const chunk of arr) {
+                                if (typeof chunk === 'string') {
+                                    papers = papers.concat(parseArxivText(chunk));
+                                }
+                            }
+                        } else {
+                            papers = arr;
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // 提取关键词
+            if (outputs.english_keywords && Array.isArray(outputs.english_keywords)) {
+                keywords = outputs.english_keywords;
+            } else if (outputs.english_join_str) {
+                keywords = outputs.english_join_str.split(',').map(k => k.trim()).filter(Boolean);
+            }
+
+            // 如果还没找到论文，尝试从任何字符串类型的输出中解析
+            if (papers.length === 0) {
+                for (const key of Object.keys(outputs)) {
+                    const val = outputs[key];
+                    if (typeof val === 'string' && val.length > 50) {
+                        console.log('尝试从输出键 ' + key + ' 解析论文...');
+                        const parsed = parseArxivText(val);
+                        if (parsed.length > 0) {
+                            papers = parsed;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 渲染关键词
+            if (keywords.length > 0) {
+                keywordsSection.style.display = 'block';
+                keywordsList.innerHTML = keywords
+                    .slice(0, 20)
+                    .map(k => `<span class="keyword-badge">${escapeHtml(k)}</span>`)
+                    .join('');
+            } else {
+                keywordsSection.style.display = 'none';
+            }
+
+            // 去重（按标题去重）
+            const seen = new Set();
+            papers = papers.filter(p => {
+                const key = p.title || p.Title || '';
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+
+            // 渲染论文
+            if (papers.length === 0) {
+                showError('未找到相关论文，请尝试其他关键词');
+                return;
+            }
+
+            resultCount.textContent = papers.length;
+            paperList.innerHTML = papers.map((paper, index) => {
+                const title = paper.title || paper.Title || `论文 ${index + 1}`;
+                const authors = paper.authors || paper.Authors || '';
+                const abstract = paper.abstract || paper.Abstract || paper.summary || '';
+                const link = paper.link || paper.Link || paper.url || paper.pdf_url || '';
+
+                return `
+                    <div class="paper-card">
+                        <div class="paper-title">
+                            ${link
+                                ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener">${escapeHtml(title)}</a>`
+                                : escapeHtml(title)
+                            }
+                        </div>
+                        ${authors ? `<div class="paper-authors">👤 ${escapeHtml(authors)}</div>` : ''}
+                        ${abstract ? `<div class="paper-abstract">${escapeHtml(abstract)}</div>` : ''}
+                        ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener" class="paper-link">📄 查看论文 →</a>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            showResults();
+
+            // 滚动到结果区域
+            results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // ============ 解析 ArXIV 文本 ============
+        function parseArxivText(text) {
+            if (!text) return [];
+            const papers = [];
+            const blocks = text.split(/Published:|published:/i);
+
+            for (let i = 1; i < blocks.length; i++) {
+                const block = blocks[i].trim();
+                const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+                if (lines.length === 0) continue;
+
+                const title = lines[0];
+                let authors = '';
+                let abstract = '';
+                let link = '';
+
+                for (const line of lines) {
+                    if (/^authors:/i.test(line)) {
+                        authors = line.replace(/^authors:\s*/i, '');
+                    } else if (/^(abstract|summary):/i.test(line)) {
+                        abstract = line.replace(/^(abstract|summary):\s*/i, '');
+                    } else if (/^https?:\/\//i.test(line)) {
+                        link = line;
+                    }
+                }
+
+                papers.push({ title, authors, abstract, link });
+            }
+
+            return papers;
+        }
+
+        // ============ UI 辅助函数 ============
+        function showLoading() {
+            loading.classList.add('active');
+        }
+
+        function hideLoading() {
+            loading.classList.remove('active');
+        }
+
+        function showResults() {
+            results.classList.add('active');
+        }
+
+        function hideResults() {
+            results.classList.remove('active');
+        }
+
+        function showError(msg) {
+            errorBox.textContent = '⚠️ ' + msg;
+            errorBox.classList.add('active');
+        }
+
+        function hideError() {
+            errorBox.classList.remove('active');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ============ 初始化 ============
+        console.log('🚀 ArXIV 论文检索助手已就绪');
+        console.log('📡 API Base URL:', API_BASE_URL);
+        console.log('🔑 API Key:', API_KEY.slice(0, 8) + '...');
+    </script>
+</body>
+</html>
